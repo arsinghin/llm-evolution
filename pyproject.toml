@@ -1,17 +1,38 @@
 [project]
 name = "llm-evolution"
 version = "0.1.0"
-description = "Add your description here"
+description = "From-scratch evolutionary Transformer benchmark (2017 to 2026) on frozen FineWeb-Edu"
 readme = "README.md"
-authors = [
-    { name = "AR Singh", email = "ranjanalok1in@gmail.com" }
-]
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "datasets",
+    "huggingface-hub",
+    "numpy",
+    "tokenizers",
+    "tqdm",
+]
 
-[project.scripts]
-llm-evolution = "llm_evolution:main"
+[project.optional-dependencies]
+cpu = ["torch"]
+cu128 = ["torch"]
 
-[build-system]
-requires = ["uv_build>=0.13.8,<0.14.0"]
-build-backend = "uv_build"
+[tool.uv]
+conflicts = [
+    [{ extra = "cpu" }, { extra = "cu128" }],
+]
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu", extra = "cpu" },
+    { index = "pytorch-cu128", extra = "cu128" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
