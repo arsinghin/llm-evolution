@@ -1,0 +1,18 @@
+# Python & uv
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Frozen datasets & checkpoints (stored on Hugging Face Hub & Google Drive)
+data/frozen_*/
+*.bin
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+
+# Editors & OS
+.DS_Store
+.vscode/
+.idea/
