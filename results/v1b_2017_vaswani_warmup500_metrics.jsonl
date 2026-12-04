@@ -1,0 +1,7 @@
+{"step": 250, "tokens_seen": 8224768, "train_loss": 7.3015, "val_loss": 7.28129, "val_bpb": 2.71298, "lr": 0.00015059999999999997}
+{"step": 500, "tokens_seen": 16416768, "train_loss": 6.58193, "val_loss": 6.56348, "val_bpb": 2.44552, "lr": 0.0003}
+{"step": 750, "tokens_seen": 24608768, "train_loss": 6.21897, "val_loss": 6.14028, "val_bpb": 2.28784, "lr": 0.0002622704151361062}
+{"step": 1000, "tokens_seen": 32800768, "train_loss": 5.9496, "val_loss": 5.94829, "val_bpb": 2.2163, "lr": 0.00017017086904815476}
+{"step": 1250, "tokens_seen": 40992768, "train_loss": 5.92618, "val_loss": 5.8345, "val_bpb": 2.17391, "lr": 7.518103047764868e-05}
+{"step": 1500, "tokens_seen": 49184768, "train_loss": 5.86496, "val_loss": 5.7885, "val_bpb": 2.15677, "lr": 3.0396116840195042e-05}
+{"step": 1524, "tokens_seen": 49971200, "train_loss": 5.85529, "val_loss": 5.78641, "val_bpb": 2.15599, "lr": 3.0000634096633478e-05}
