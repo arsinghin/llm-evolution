@@ -26,6 +26,7 @@ from harness.metrics import (
 def parse_args():
     p = argparse.ArgumentParser(description="Unified llm-evolution benchmark trainer")
     p.add_argument("--model", type=str, required=True, help="Folder name under models/ (e.g. v1_2017_vaswani)")
+    p.add_argument("--run-name", type=str, default=None, help="Label logged to leaderboard.csv (defaults to --model)")
     p.add_argument("--data-dir", type=str, default="data/frozen_fineweb_edu_100m")
     p.add_argument("--ckpt-dir", type=str, default="checkpoints/run")
     p.add_argument("--leaderboard", type=str, default="results/leaderboard.csv")
@@ -137,8 +138,10 @@ def main():
         total_elapsed = ckpt.get("total_elapsed", 0.0)
         print(f"Resumed at step {start_step}/{max_steps} | best_val_bpb={best_val_bpb:.4f}")
 
+    run_name = args.run_name or args.model
+
     print(
-        f"Model: {args.model} | Params: {total_params:,} | Device: {device_name} | "
+        f"Run: {run_name} ({args.model}) | Params: {total_params:,} | Device: {device_name} | "
         f"AMP: {amp_dtype if use_amp else 'fp32'} | Steps: {max_steps:,} ({tokens_per_step:,} tok/step)"
     )
 
@@ -219,7 +222,7 @@ def main():
     peak_vram = get_peak_vram_mb(device)
 
     log_to_leaderboard(args.leaderboard, {
-        "model": args.model,
+        "model": run_name,
         "params_total": total_params,
         "budget_tokens": max_steps * tokens_per_step,
         "seq_len": args.seq_len,
