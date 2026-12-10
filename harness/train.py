@@ -46,6 +46,7 @@ def parse_args():
     p.add_argument("--log-every", type=int, default=25)
     p.add_argument("--resume", type=str, default="auto", choices=["auto", "none"])
     p.add_argument("--seed", type=int, default=42)
+    p.add_argument("--dtype", type=str, default="auto", choices=["auto", "bf16", "fp16"], help="CUDA autocast dtype (auto, bf16, or fp16)")
     return p.parse_args()
 
 
@@ -87,9 +88,14 @@ def main():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     device_name = torch.cuda.get_device_name(0) if device.type == "cuda" else "cpu"
 
-    # T4 uses fp16 + GradScaler; Ampere+ uses bf16; CPU uses fp32
+    # Precision selection: explicit --dtype overrides auto detection
     use_amp = device.type == "cuda"
-    use_bf16 = use_amp and torch.cuda.is_bf16_supported()
+    if args.dtype == "fp16":
+        use_bf16 = False
+    elif args.dtype == "bf16":
+        use_bf16 = use_amp
+    else:
+        use_bf16 = use_amp and torch.cuda.is_bf16_supported()
     amp_dtype = torch.bfloat16 if use_bf16 else torch.float16
     amp_ctx = torch.amp.autocast(device_type="cuda", dtype=amp_dtype) if use_amp else nullcontext()
     scaler = torch.amp.GradScaler("cuda", enabled=(use_amp and not use_bf16))
