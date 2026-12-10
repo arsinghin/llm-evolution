@@ -194,15 +194,25 @@ def main():
             final_val_bpb = val_bpb
             print(f"  [EVAL] step {step:5d} | val_loss {val_loss:.4f} | val_bpb {val_bpb:.4f}")
 
+            eval_record = {
+                "step": step,
+                "tokens_seen": (step + 1) * tokens_per_step,
+                "train_loss": round(step_loss, 5),
+                "val_loss": round(val_loss, 5),
+                "val_bpb": round(val_bpb, 5),
+                "lr": lr,
+            }
+            if hasattr(model, "get_router_stats"):
+                rstats = model.get_router_stats(reset=True)
+                if rstats:
+                    eval_record["router"] = rstats
+                    print(
+                        f"  [MOE]  step {step:5d} | load min={rstats['min_load_pct']:.1f}% "
+                        f"max={rstats['max_load_pct']:.1f}% (ideal {rstats['ideal_load_pct']:.1f}%) | "
+                        f"norm_H={rstats['norm_entropy']:.4f} | max|bias|={rstats['max_abs_bias']:.4f}"
+                    )
             with open(metrics_log, "a") as f:
-                f.write(json.dumps({
-                    "step": step,
-                    "tokens_seen": (step + 1) * tokens_per_step,
-                    "train_loss": round(step_loss, 5),
-                    "val_loss": round(val_loss, 5),
-                    "val_bpb": round(val_bpb, 5),
-                    "lr": lr,
-                }) + "\n")
+                f.write(json.dumps(eval_record) + "\n")
 
             if val_bpb < best_val_bpb:
                 best_val_bpb = val_bpb
