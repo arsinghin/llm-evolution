@@ -47,6 +47,8 @@ def parse_args():
     p.add_argument("--resume", type=str, default="auto", choices=["auto", "none"])
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--dtype", type=str, default="auto", choices=["auto", "bf16", "fp16"], help="CUDA autocast dtype (auto, bf16, or fp16)")
+    p.add_argument("--optimizer", type=str, default="adamw", choices=["adamw", "muon"], help="Optimizer: adamw or muon (Muon+AuxAdam)")
+    p.add_argument("--muon-lr", type=float, default=0.02, help="Peak LR for 2D hidden weights when --optimizer muon")
     return p.parse_args()
 
 
@@ -113,15 +115,24 @@ def main():
     # Separate weight decay (apply to 2D+ weights only, never biases or LayerNorm)
     decay_params = [p for p in model.parameters() if p.requires_grad and p.dim() >= 2]
     nodecay_params = [p for p in model.parameters() if p.requires_grad and p.dim() < 2]
-    optimizer = torch.optim.AdamW(
-        [
-            {"params": decay_params, "weight_decay": args.weight_decay},
-            {"params": nodecay_params, "weight_decay": 0.0},
-        ],
-        lr=args.lr,
-        betas=(0.9, 0.95),
-        eps=1e-8,
-    )
+    if args.optimizer == "muon":
+        from harness.muon import build_muon_optimizer
+        optimizer = build_muon_optimizer(
+            model,
+            adam_lr=args.lr,
+            muon_lr=args.muon_lr,
+            weight_decay=args.weight_decay,
+        )
+    else:
+        optimizer = torch.optim.AdamW(
+            [
+                {"params": decay_params, "weight_decay": args.weight_decay},
+                {"params": nodecay_params, "weight_decay": 0.0},
+            ],
+            lr=args.lr,
+            betas=(0.9, 0.95),
+            eps=1e-8,
+        )
 
     os.makedirs(args.ckpt_dir, exist_ok=True)
     latest_ckpt = os.path.join(args.ckpt_dir, "latest.pt")
@@ -161,7 +172,7 @@ def main():
     for step in range(start_step, max_steps):
         lr = get_lr(step, max_steps, args.warmup_steps, args.lr, args.min_lr)
         for pg in optimizer.param_groups:
-            pg["lr"] = lr
+            pg["lr"] = lr * pg.get("lr_scale", 1.0)
 
         optimizer.zero_grad(set_to_none=True)
         step_loss = 0.0
