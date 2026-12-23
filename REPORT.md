@@ -2,7 +2,7 @@
 
 **Author:** AR Singh (`@arsinghin`)  
 **Hardware:** Single NVIDIA Tesla T4 (Turing, SM75, 15 GB VRAM)  
-**Scale:** 20 training runs · 1.60B total tokens processed (`1,599,471,616`) · ~17.3 GPU-hours + 27-point silicon inference sweep  
+**Scale:** 21 training runs · 1.65B total tokens processed (`1,649,442,816`) · ~17.9 GPU-hours + 27-point silicon inference sweep  
 
 ---
 
@@ -52,7 +52,8 @@ Most LLM architecture tutorials compare models across different tokenizers, data
 | `v5b_2025_mla` | 2025 + DeepSeek MLA (`d_c=64, d_r=16`, `d_ff=800`) | 13.17M | **80 (6.4×)** | `bf16` | 1.6078 | 4.3151 | 12,638.9 | 6,787.3 | 65.9 |
 | `v5c_2025_deepseek_v3_fp16` | **Phase C:** DeepSeek-V3 Mini (MLA + MoE) | 30.75M (13.20M) | **80 (6.4×)** | **`fp16`** | 1.5846 | 4.2528 | 32,773.7 | 3,575.9 | 25.4 |
 | `v6a_2025_qknorm_fp16` | **Phase E:** + Per-head Q/K RMSNorm (+896 params) | 13.17M | 512 (1.0×) | **`fp16`** | 1.5269 | 4.0981 | 46,989.5 | 2,871.7 | 17.7 |
-| `v6b_2026_muon_fp16` | **Phase E:** + Muon (`lr=0.02`) + AuxAdam (`6e-4`) | 13.17M | 512 (1.0×) | **`fp16`** | **1.4554** | **3.9062** | 43,709.0 | 2,829.5 | 19.1 |
+| `v6b_2026_muon_fp16` | **Phase E:** + Muon (`lr=0.02`) + AuxAdam (`6e-4`) | 13.17M | 512 (1.0×) | **`fp16`** | 1.4554 | 3.9062 | 43,709.0 | 2,829.5 | 19.1 |
+| `v6c_2026_frontier_moe_fp16` | **Capstone:** MLA + MoE + QK-Norm + Router-Safe Muon | 30.75M (13.20M) | **80 (6.4×)** | **`fp16`** | **1.4355** | **3.8528** | 21,954.9 | 3,926.4 | 37.9 |
 
 ![Tier-1 Convergence Curves](docs/figures/02_tier1_training_curves.png)
 
@@ -95,6 +96,8 @@ Because every primary leaderboard run used **paired `seed=42`** (identical batch
 | `v5b → v5c` (Sparse MoE on MLA) | `−0.0232` | 2.37σ | Clear improvement |
 | `v4a_fp16 → v6a` (+QK-Norm) | `−0.0515` | **5.27σ** | Decisive |
 | `v6a → v6b` (+Muon Optimizer) | `−0.0715` | **7.32σ** | Decisive |
+| `v5c → v6c` (MLA+MoE + QK-Norm + Muon) | `−0.1490` | **15.25σ** | Decisive (super-additive) |
+| `v6b → v6c` (Dense Muon → Frontier MoE) | `−0.0199` | **2.04σ** | New Tier-1 record + 6.4× KV |
 
 ---
 
@@ -167,4 +170,4 @@ Across all 6,103 steps (200M tokens) of `t2_v5c_2025_deepseek_v3_fp16`, DeepSeek
 
 1. **Scale regime (`13M–30.75M`):** At `d_model=256`, MLA's `d_nope=16` head dimension is far tighter than DeepSeek-V3's `d_nope=128`, explaining MLA's small-scale `+0.76%` gap vs GQA.
 2. **Single-epoch Tier-2 corpus:** Repeating a 100M-token shard for 2 epochs is standard in small-GPU studies, but a fresh 200M-token FineWeb-Edu slice would cleanly separate epoch-2 memorization from true scaling.
-3. **Next frontier experiment (`v6c`):** Combining **DeepSeek-V3 (`v5c`: MLA + Sparse MoE) + QK-Norm (`v6a`) + Muon (`v6b`)**—applying Muon to expert 2D matrices while keeping AdamW on router gates, embeddings, and norms—is the natural next step to test whether Muon's convergence advantage compounds additively with 2.33× sparse MoE capacity.
+3. **Tier-2 `v6c` follow-up:** In Tier-1 (50M tokens), `v6c_2026_frontier_moe_fp16` (MLA + Sparse MoE + QK-Norm + router-safe Muon) set a new overall 50M-token record at **`1.4355 val_bpb`** (`−9.41%` / `15.25σ` vs `v5c`, `−1.37%` vs dense `v6b`, with `norm_H = 1.0000` from step 250 onward). Extending `v6c` to 200M tokens on a fresh multi-shard corpus is the natural next scaling test.

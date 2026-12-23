@@ -4,7 +4,7 @@
 
 **Nine years of LLM architecture, systems, and optimizer evolution (2017 → 2026) — implemented from scratch and rigorously ablated on a single Tesla T4 GPU.**
 
-Every model shares the exact same frozen FineWeb-Edu 100M-token shard, 8,192-token BPE tokenizer, `seq_len=512`, ~13.2M active parameters/token budget, and apples-to-apples validation contract (`targets[:, 256:]`). Across **20 training runs (~1.60B tokens, 17.3 T4 GPU-hours)** and a **27-point silicon KV-cache sweep**, this repository isolates what actually moves validation bits-per-byte (`val_bpb`), VRAM, and throughput—and documents the real hardware traps encountered along the way.
+Every model shares the exact same frozen FineWeb-Edu 100M-token shard, 8,192-token BPE tokenizer, `seq_len=512`, ~13.2M active parameters/token budget, and apples-to-apples validation contract (`targets[:, 256:]`). Across **21 training runs (~1.65B tokens, 17.9 T4 GPU-hours)** and a **27-point silicon KV-cache sweep**, this repository isolates what actually moves validation bits-per-byte (`val_bpb`), VRAM, and throughput—and documents the real hardware traps encountered along the way.
 
 > **Full technical paper with all tables, z-scores, and hardware diagnostics:** [`REPORT.md`](REPORT.md)
 > **Transition-by-transition architecture & math guide:** [`docs/EVOLUTION_GUIDE.md`](docs/EVOLUTION_GUIDE.md) · **Live CLI inspector:** `uv run --extra cpu python scripts/model_summary.py`
@@ -33,7 +33,8 @@ Every model shares the exact same frozen FineWeb-Edu 100M-token shard, 8,192-tok
 | `v5b_2025_mla` | 2025 + DeepSeek MLA (`d_c=64, d_r=16`) | 13.17M | **6.4×** | `bf16` | 1.6078 | 12,639 | 6,787 MB |
 | `v5c_2025_deepseek_v3_fp16` | 2025 DeepSeek-V3 Mini (MLA + MoE + Telemetry) | 30.75M (13.20M) | **6.4×** | **`fp16`** | 1.5846 | 32,774 | 3,576 MB |
 | `v6a_2025_qknorm_fp16` | 2025 + Per-head Q/K RMSNorm (+896 params) | 13.17M | 1.0× | **`fp16`** | 1.5269 | 46,990 | 2,872 MB |
-| `v6b_2026_muon_fp16` | 2026 + Muon (`lr=0.02`) + AuxAdam (`6e-4`) | 13.17M | 1.0× | **`fp16`** | **1.4554** | 43,709 | 2,830 MB |
+| `v6b_2026_muon_fp16` | 2026 + Muon (`lr=0.02`) + AuxAdam (`6e-4`) | 13.17M | 1.0× | **`fp16`** | 1.4554 | 43,709 | 2,830 MB |
+| `v6c_2026_frontier_moe_fp16` | **2026 Capstone:** MLA + MoE + QK-Norm + Muon | 30.75M (13.20M) | **6.4×** | **`fp16`** | **1.4355** | 21,955 | 3,926 MB |
 
 * **3-Seed Variance Floor (`v4a_fp16`, seeds `42 / 1337 / 2025`):** `1.5894 ± 0.0098 val_bpb` (`60,956.6 ± 62.3 tok/s`). Every major architectural/optimizer leap (`v2`, `v3a`, `v3c`, `v5a`, `v6a`, `v6b`) exceeds `3.6σ–71.7σ`.
 
@@ -78,7 +79,8 @@ llm-evolution/
 │   ├── v5a_2025_moe/             # 2025 + DeepSeek-V3 Fine-Grained Sparse MoE
 │   ├── v5b_2025_mla/             # 2025 + DeepSeek Multi-Head Latent Attention
 │   ├── v5c_2025_deepseek_v3/     # 2025 Capstone: MLA + Sparse MoE + Router Telemetry
-│   └── v6a_2025_qknorm/          # 2025–2026 + Per-head Q/K RMSNorm (used with AdamW & Muon)
+│   ├── v6a_2025_qknorm/          # 2025–2026 + Per-head Q/K RMSNorm (used with AdamW & Muon)
+│   └── v6c_2026_deepseek_qknorm/ # 2026 Capstone: MLA + Sparse MoE + QK-Norm (router-safe Muon)
 ├── scripts/
 │   ├── bench_inference.py        # Silicon KV-cache & single-token decode benchmark
 │   └── plot_results.py           # Reproduces all 6 light-mode PNG+SVG figures from raw logs

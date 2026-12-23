@@ -23,6 +23,7 @@ A first-principles, transition-by-transition diff across all **11 architectures 
 | `v5b → v5c` | MLA Dense → MLA + Sparse MoE (DeepSeek-V3) | `−0.0232` (`−1.44%`) | 2.37σ | Flips **ahead of dense `v4a` by `−1.41%`** at 200M tokens; `norm_H=1.0000` |
 | `v4a_fp16 → v6a` | + Per-head `Q/K RMSNorm` (`+896` params) | `−0.0515` (`−3.26%`) | **5.27σ** | Beats 30.75M `v5a` MoE with 896 params |
 | `v6a → v6b` | AdamW → Hybrid Muon (`lr=0.02`) + AuxAdam | `−0.0715` (`−4.68%`) | **7.32σ** | **`1.4554` (50M) / `1.2978` (200M)**; `−42 MB` VRAM vs AdamW |
+| `v5c → v6c` | MLA+MoE + Per-head Q/K RMSNorm + Router-safe Muon | `−0.1490` (`−9.41%`) | **15.25σ** | **New Tier-1 record `1.4355`** + **6.4× KV** + `norm_H=1.0000` |
 
 ---
 

@@ -104,6 +104,7 @@ def fig01_tier1_ladder(results_dir: Path, out_dir: Path):
         ("v5a_2025_moe", "v5a · 2025 Sparse MoE (GQA)*", ACCENTS["ochre"]),
         ("v6a_2025_qknorm_fp16", "v6a · 2025 +QK-Norm (fp16)", ACCENTS["terracotta"]),
         ("v6b_2026_muon_fp16", "v6b · 2026 +Muon Optimizer (fp16)", ACCENTS["burgundy"]),
+        ("v6c_2026_frontier_moe_fp16", "v6c · 2026 Frontier (MLA+MoE+QK+Muon)*", "#4A1525"),
     ]
     rows = [(m, lbl, col, float(df.loc[m, "best_val_bpb"])) for m, lbl, col in order if m in df.index]
 
@@ -142,6 +143,7 @@ def fig02_tier1_curves(results_dir: Path, out_dir: Path):
         ("v5a_2025_moe", "v5a · MoE GQA (2025)", ACCENTS["ochre"], "-."),
         ("v6a_2025_qknorm_fp16", "v6a · QK-Norm (2025)", ACCENTS["terracotta"], "-"),
         ("v6b_2026_muon_fp16", "v6b · QK-Norm+Muon (2026)", ACCENTS["burgundy"], "-"),
+        ("v6c_2026_frontier_moe_fp16", "v6c · MLA+MoE+QK+Muon (2026)", "#4A1525", "-"),
     ]
     fig, ax = plt.subplots(figsize=(10.2, 5.8))
     for stem, label, color, ls in specs:
@@ -156,7 +158,7 @@ def fig02_tier1_curves(results_dir: Path, out_dir: Path):
         ax.text(tok_m[-1] + 0.55, bpb[-1] + y_off, f"{bpb[-1]:.3f}", va="center", ha="left", fontsize=8.0, color=color, fontweight="bold")
 
     ax.set_xlim(6, 55.5)
-    ax.set_ylim(1.40, 2.30)
+    ax.set_ylim(1.38, 2.30)
     ax.set_xlabel("Tokens Seen (Millions)")
     ax.set_ylabel("Validation Bits-per-Byte (val_bpb)")
     ax.set_title("Tier-1 Convergence Curves (0–50M Tokens, Paired seed=42)", loc="left", pad=20)
