@@ -16,3 +16,8 @@ data/frozen_*/
 .DS_Store
 .vscode/
 .idea/
+
+# Hygiene
+.ipynb_checkpoints/
+checkpoints/
+data/

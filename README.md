@@ -1,5 +1,7 @@
 # llm-evolution
 
+[![CI](https://github.com/arsinghin/llm-evolution/actions/workflows/ci.yml/badge.svg)](https://github.com/arsinghin/llm-evolution/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-1C1C1C.svg)](LICENSE) [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-2C4B6E.svg)](pyproject.toml)
+
 **Nine years of LLM architecture, systems, and optimizer evolution (2017 → 2026) — implemented from scratch and rigorously ablated on a single Tesla T4 GPU.**
 
 Every model shares the exact same frozen FineWeb-Edu 100M-token shard, 8,192-token BPE tokenizer, `seq_len=512`, ~13.2M active parameters/token budget, and apples-to-apples validation contract (`targets[:, 256:]`). Across **20 training runs (~1.60B tokens, 17.3 T4 GPU-hours)** and a **27-point silicon KV-cache sweep**, this repository isolates what actually moves validation bits-per-byte (`val_bpb`), VRAM, and throughput—and documents the real hardware traps encountered along the way.

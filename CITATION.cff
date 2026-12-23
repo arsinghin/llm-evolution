@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this codebase, harness, or benchmark findings, please cite it as below."
+title: "llm-evolution: A Controlled Empirical Study of LLM Architecture, Systems, and Optimizer Evolution (2017–2026)"
+type: software
+authors:
+  - alias: "arsinghin"
+    family-names: "Singh"
+    given-names: "AR"
+repository-code: "https://github.com/arsinghin/llm-evolution"
+url: "https://github.com/arsinghin/llm-evolution"
+license: MIT
+date-released: 2026-12-23
+keywords:
+  - large-language-models
+  - transformer
+  - ablation-study
+  - deepseek-mla
+  - mixture-of-experts
+  - muon-optimizer
+  - pytorch

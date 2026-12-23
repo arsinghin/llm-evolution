@@ -13,6 +13,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+dev = ["pytest>=8.0"]
+viz = ["matplotlib>=3.8", "pandas>=2.0", "numpy>=1.26"]
 cpu = ["torch"]
 cu128 = ["torch"]
 
