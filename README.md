@@ -8,6 +8,7 @@ Every model shares the exact same frozen FineWeb-Edu 100M-token shard, 8,192-tok
 
 > **Full technical paper with all tables, z-scores, and hardware diagnostics:** [`REPORT.md`](REPORT.md)
 > **Transition-by-transition architecture & math guide:** [`docs/EVOLUTION_GUIDE.md`](docs/EVOLUTION_GUIDE.md) · **Live CLI inspector:** `uv run --extra cpu python scripts/model_summary.py`
+> **End-to-end reproduction & sampling:** [`REPRODUCE.md`](REPRODUCE.md) · **Kaggle T4 Notebook:** [`notebooks/kaggle_t4_runner.ipynb`](notebooks/kaggle_t4_runner.ipynb)
 
 ---
 
