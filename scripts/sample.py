@@ -79,12 +79,16 @@ def load_checkpoint(model: torch.nn.Module, ckpt_path: Path, device: torch.devic
     # Strip torch.compile `_orig_mod.` prefix if present
     cleaned = {k.removeprefix("_orig_mod."): v for k, v in state.items()}
     model.load_state_dict(cleaned, strict=True)
+    if device.type == "cpu":
+        model.float()
 
 
 def main():
     p = argparse.ArgumentParser(description="Sample text from an llm-evolution decoder checkpoint.")
     p.add_argument("--model", type=str, required=True, help="Model module name (e.g. v6a_2025_qknorm, v5c_2025_deepseek_v3)")
     p.add_argument("--ckpt", type=Path, default=None, help="Path to .pt checkpoint (omit with --random-init for dry run)")
+    p.add_argument("--hf-repo", type=str, default=None, help="Hugging Face Hub repo ID (e.g. arsinghin/llm-evolution-checkpoints)")
+    p.add_argument("--hf-file", type=str, default=None, help="Checkpoint filename inside --hf-repo (e.g. v6c_2026_frontier_moe_fp16.pt)")
     p.add_argument("--random-init", action="store_true", help="Skip checkpoint loading and sample from random weights")
     p.add_argument("--tokenizer", type=Path, default=Path("data/frozen_fineweb_edu_100m/tokenizer.json"))
     p.add_argument("--prompt", type=str, default="In modern neural networks,")
@@ -99,8 +103,17 @@ def main():
 
     if args.model == "v1_2017_vaswani":
         raise SystemExit("v1_2017_vaswani is an Encoder-Decoder Prefix-LM; use decoder-only models (v2-v6a) with sample.py.")
+    if args.hf_repo is not None:
+        if not args.hf_file:
+            raise SystemExit("Provide --hf-file <filename.pt> when using --hf-repo.")
+        from huggingface_hub import hf_hub_download
+
+        args.ckpt = Path(hf_hub_download(repo_id=args.hf_repo, filename=args.hf_file))
+        if not args.tokenizer.exists():
+            args.tokenizer = Path(hf_hub_download(repo_id=args.hf_repo, filename="tokenizer.json"))
+
     if args.ckpt is None and not args.random_init:
-        raise SystemExit("Provide --ckpt <path/to/checkpoint.pt> or pass --random-init for a dry run.")
+        raise SystemExit("Provide --ckpt <path/to/checkpoint.pt>, --hf-repo/--hf-file, or --random-init.")
 
     torch.manual_seed(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
