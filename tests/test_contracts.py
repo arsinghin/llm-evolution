@@ -77,3 +77,14 @@ def test_v5c_router_telemetry_contract():
     assert abs(sum(stats["global_expert_pct"]) - 100.0) < 0.2
     # Calling again immediately after reset returns None until next train step
     assert model.get_router_stats(reset=False) is None
+
+def test_model_summary_inspector_covers_all_models():
+    """Ensure scripts/model_summary.py inspects all 11 architectures cleanly."""
+    from scripts.model_summary import MODELS, inspect_model
+
+    rows = [inspect_model(name, desc, seq_len=512) for name, desc in MODELS]
+    assert len(rows) == 11
+    by_name = {r["model"]: r for r in rows}
+    assert by_name["v4b_2024_gqa"]["kv_compression_vs_mha"] == 4.0
+    assert by_name["v5b_2025_mla"]["kv_compression_vs_mha"] == 6.4
+    assert by_name["v5c_2025_deepseek_v3"]["active_params"] == 13_201_536

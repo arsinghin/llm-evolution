@@ -54,7 +54,7 @@ def _detect_kv_spec(model: nn.Module, model_name: str) -> tuple[int, int, str]:
         if hasattr(m, "n_kv_heads") and hasattr(m, "head_dim"):
             return 2 * int(m.n_kv_heads) * int(m.head_dim), n_layers, f"GQA ({m.n_heads}Q/{m.n_kv_heads}KV)"
         if hasattr(m, "n_heads") and (hasattr(m, "head_dim") or hasattr(m, "d_k")):
-            hd = int(getattr(m, "head_dim", getattr(m, "d_k")))
+            hd = int(getattr(m, "head_dim", None) or getattr(m, "d_k"))
             return 2 * int(m.n_heads) * hd, n_layers, f"MHA ({m.n_heads}Q/{m.n_heads}KV)"
 
     return 512, n_layers, "MHA"
