@@ -63,3 +63,13 @@ def test_muon_param_routing_and_step():
     after = model.blocks[0].attn.c_attn.weight.detach()
     assert torch.isfinite(after).all()
     assert (after - before).abs().max().item() > 1e-5
+
+def test_muon_keeps_moe_router_in_aux_adam():
+    from models.v6c_2026_deepseek_qknorm.model import build_model as build_v6c
+
+    model = build_v6c(vocab_size=256, seq_len=32)
+    opt = build_muon_optimizer(model, adam_lr=6e-4, muon_lr=0.02, weight_decay=0.1)
+    muon_ids = {id(p) for pg in opt.param_groups if pg["use_muon"] for p in pg["params"]}
+    for name, p in model.named_parameters():
+        if "router" in name:
+            assert id(p) not in muon_ids, f"MoE router {name} must stay in AuxAdam"

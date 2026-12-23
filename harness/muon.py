@@ -128,7 +128,7 @@ def build_muon_optimizer(
         if not p.requires_grad or id(p) in seen:
             continue
         seen.add(id(p))
-        is_emb_or_head = ("emb" in name) or ("lm_head" in name)
+        is_emb_or_head = ("emb" in name) or ("lm_head" in name) or ("router" in name)
         if p.ndim == 2 and not is_emb_or_head:
             muon_params.append(p)
         elif p.ndim >= 2:

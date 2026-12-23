@@ -31,6 +31,7 @@ MODELS = [
     ("v5b_2025_mla", "2025 +DeepSeek MLA (d_c=64, d_r=16)"),
     ("v5c_2025_deepseek_v3", "2025 DeepSeek-V3 Mini (MLA + Sparse MoE)"),
     ("v6a_2025_qknorm", "2025-26 +Per-head Q/K RMSNorm (AdamW / Muon)"),
+    ("v6c_2026_deepseek_qknorm", "2026 Capstone: MLA + Sparse MoE + QK-Norm (Muon)"),
 ]
 
 

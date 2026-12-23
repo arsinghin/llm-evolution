@@ -16,9 +16,10 @@ EXPECTED_PARAMS = {
     "v5b_2025_mla": 13_172_864,
     "v5c_2025_deepseek_v3": 30_748_800,
     "v6a_2025_qknorm": 13_172_864,
+    "v6c_2026_deepseek_qknorm": 30_749_696,
 }
 
-DENSE_MODELS = [m for m in EXPECTED_PARAMS if "moe" not in m and "deepseek_v3" not in m]
+DENSE_MODELS = [m for m in EXPECTED_PARAMS if "moe" not in m and "deepseek" not in m]
 DECODER_MODELS = [m for m in EXPECTED_PARAMS if m != "v1_2017_vaswani"]
 
 
@@ -83,7 +84,7 @@ def test_model_summary_inspector_covers_all_models():
     from scripts.model_summary import MODELS, inspect_model
 
     rows = [inspect_model(name, desc, seq_len=512) for name, desc in MODELS]
-    assert len(rows) == 11
+    assert len(rows) == 12
     by_name = {r["model"]: r for r in rows}
     assert by_name["v4b_2024_gqa"]["kv_compression_vs_mha"] == 4.0
     assert by_name["v5b_2025_mla"]["kv_compression_vs_mha"] == 6.4

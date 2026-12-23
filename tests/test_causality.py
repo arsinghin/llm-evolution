@@ -15,6 +15,7 @@ DECODER_MODELS = [
     "v5b_2025_mla",
     "v5c_2025_deepseek_v3",
     "v6a_2025_qknorm",
+    "v6c_2026_deepseek_qknorm",
 ]
 
 
