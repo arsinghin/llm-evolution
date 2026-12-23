@@ -1,3 +1,112 @@
 # llm-evolution
 
-From-scratch evolutionary Transformer benchmark (2017 Vaswani to 2026 frontier architectures) trained on a frozen FineWeb-Edu dataset under a fixed compute budget.
+**Nine years of LLM architecture, systems, and optimizer evolution (2017 → 2026) — implemented from scratch and rigorously ablated on a single Tesla T4 GPU.**
+
+Every model shares the exact same frozen FineWeb-Edu 100M-token shard, 8,192-token BPE tokenizer, `seq_len=512`, ~13.2M active parameters/token budget, and apples-to-apples validation contract (`targets[:, 256:]`). Across **20 training runs (~1.60B tokens, 17.3 T4 GPU-hours)** and a **27-point silicon KV-cache sweep**, this repository isolates what actually moves validation bits-per-byte (`val_bpb`), VRAM, and throughput—and documents the real hardware traps encountered along the way.
+
+> **Full technical paper with all tables, z-scores, and hardware diagnostics:** [`REPORT.md`](REPORT.md)
+
+---
+
+## Headline Results
+
+![Tier-1 Evolution Ladder](docs/figures/01_tier1_evolution_ladder.png)
+
+### Tier-1 Leaderboard (50M Tokens, Paired `seed=42`, Tesla T4)
+
+| Model | Era / Key Innovation | Total (Active) Params | KV Cache | Precision | Best `val_bpb` | Speed (tok/s) | Peak VRAM |
+| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| `v1_2017_vaswani` | 2017 Post-LN Enc-Dec (`lr=6e-4, w=150`) | 13.16M | 1.0× | `bf16` | 2.7098 | 28,754 | 2,307 MB |
+| `v1b_2017_vaswani_warmup500` | + Stabilized warmup (`lr=3e-4, w=500`) | 13.16M | 1.0× | `bf16` | 2.1560 | 29,799 | 2,307 MB |
+| `v2_2019_gpt2` | 2019 GPT-2 Pre-LN Decoder + GELU | 13.29M | 1.0× | `bf16` | 1.7647 | 13,095 | 5,232 MB |
+| `v3a_2021_rope` | 2021 + RoPE | 13.15M | 1.0× | `bf16` | 1.6803 | 12,239 | 5,231 MB |
+| `v3b_2022_rmsnorm` | 2022 + Pure-Python RMSNorm | 13.15M | 1.0× | `bf16` | 1.6837 | 12,156 | 5,462 MB |
+| `v3c_2023_swiglu` | 2023 + SwiGLU (`d_ff=688`) + bias-free | 13.17M | 1.0× | `bf16` | 1.5820 | 12,126 | 5,682 MB |
+| `v4a_2024_flash_fused` | 2024 + SDPA & `nn.RMSNorm` (`bf16` fallback) | 13.17M | 1.0× | `bf16` | 1.5777 | 13,251 | 6,506 MB |
+| `v4a_2024_flash_fused_fp16` | **Native T4 `fp16` + Memory-Efficient SDPA** | 13.17M | 1.0× | **`fp16`** | 1.5784 | **60,888** | **2,417 MB** |
+| `v4b_2024_gqa` | 2024 + GQA (`8Q/2KV`) + `d_ff=816` | 13.17M | 4.0× | `bf16` | 1.5957 | 13,673 | 6,729 MB |
+| `v5a_2025_moe` | 2025 + DeepSeek-V3 MoE on GQA (`1S+8R, top-2`) | 30.75M (13.20M) | 4.0× | `bf16` | 1.5598 | 10,760 | 7,716 MB |
+| `v5b_2025_mla` | 2025 + DeepSeek MLA (`d_c=64, d_r=16`) | 13.17M | **6.4×** | `bf16` | 1.6078 | 12,639 | 6,787 MB |
+| `v5c_2025_deepseek_v3_fp16` | 2025 DeepSeek-V3 Mini (MLA + MoE + Telemetry) | 30.75M (13.20M) | **6.4×** | **`fp16`** | 1.5846 | 32,774 | 3,576 MB |
+| `v6a_2025_qknorm_fp16` | 2025 + Per-head Q/K RMSNorm (+896 params) | 13.17M | 1.0× | **`fp16`** | 1.5269 | 46,990 | 2,872 MB |
+| `v6b_2026_muon_fp16` | 2026 + Muon (`lr=0.02`) + AuxAdam (`6e-4`) | 13.17M | 1.0× | **`fp16`** | **1.4554** | 43,709 | 2,830 MB |
+
+* **3-Seed Variance Floor (`v4a_fp16`, seeds `42 / 1337 / 2025`):** `1.5894 ± 0.0098 val_bpb` (`60,956.6 ± 62.3 tok/s`). Every major architectural/optimizer leap (`v2`, `v3a`, `v3c`, `v5a`, `v6a`, `v6b`) exceeds `3.6σ–71.7σ`.
+
+### Tier-2 Chinchilla Validation (200M Tokens, ~15.2 tok/active-param, `fp16`)
+
+![Tier-2 Chinchilla Crossover](docs/figures/03_tier2_chinchilla_crossover.png)
+
+| Model | Params (Active) | Best `val_bpb` | Final `val_loss` | Speed (tok/s) | Peak VRAM | Runtime |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| `t2_v2_2019_gpt2_fp16` | 13.29M (13.29M) | 1.3783 | 3.6992 | 29,330 | 5,232 MB | 113.6 min |
+| `t2_v4a_2024_flash_fused_fp16` | 13.17M (13.17M) | 1.3363 | 3.5864 | **61,046** | **2,417 MB** | **54.6 min** |
+| `t2_v5c_2025_deepseek_v3_fp16` | 30.75M (13.20M) | 1.3175 | 3.5359 | 33,019 | 3,581 MB | 100.9 min |
+| `t2_v6b_2026_muon_fp16` | 13.17M (13.17M) | **1.2978** | **3.4832** | 45,582 | 2,830 MB | 73.1 min |
+
+---
+
+## Systems & Hardware Highlights
+
+| Finding | Key Metric | Figure |
+| :--- | :--- | :--- |
+| **Turing `bf16` SDPA fallback vs native `fp16`** | **4.59×** faster (`60.9k tok/s`), **−62.9%** VRAM (`2,417 MB`) at `+0.0007 bpb` parity | [`05_systems_fp16_vs_bf16.png`](docs/figures/05_systems_fp16_vs_bf16.png) |
+| **Real silicon KV-cache decode sweep** | Exact **4.00×** (GQA) & **6.40×** (MLA) GPU KV compression; MHA OOMs at `(256, 8192)`; documents eager cuBLAS broadcast copy tax | [`04_kv_cache_silicon_bench.png`](docs/figures/04_kv_cache_silicon_bench.png) |
+| **Auxiliary-loss-free MoE routing** | `norm_H = 1.0000` across all 6,103 steps (200M tokens); steady-state expert load `12.41%–12.70%` (ideal `12.50%`) | [`06_moe_router_telemetry.png`](docs/figures/06_moe_router_telemetry.png) |
+
+---
+
+## Repository Structure
+
+```text
+llm-evolution/
+├── harness/
+│   ├── train.py                  # Unified training/eval harness (--dtype, --optimizer, router telemetry)
+│   └── muon.py                   # Newton-Schulz Muon + AuxAdam hybrid optimizer
+├── models/
+│   ├── v1_2017_vaswani/          # 2017 Post-LN Encoder-Decoder
+│   ├── v2_2019_gpt2/             # 2019 Pre-LN Causal Decoder + GELU
+│   ├── v3a_2021_rope/            # 2021 + Rotary Position Embeddings
+│   ├── v3b_2022_rmsnorm/         # 2022 + Pure-Python RMSNorm
+│   ├── v3c_2023_swiglu/          # 2023 + SwiGLU & bias-free projections
+│   ├── v4a_2024_flash_fused/     # 2024 + PyTorch SDPA & native nn.RMSNorm
+│   ├── v4b_2024_gqa/             # 2024 + Grouped-Query Attention (8Q/2KV)
+│   ├── v5a_2025_moe/             # 2025 + DeepSeek-V3 Fine-Grained Sparse MoE
+│   ├── v5b_2025_mla/             # 2025 + DeepSeek Multi-Head Latent Attention
+│   ├── v5c_2025_deepseek_v3/     # 2025 Capstone: MLA + Sparse MoE + Router Telemetry
+│   └── v6a_2025_qknorm/          # 2025–2026 + Per-head Q/K RMSNorm (used with AdamW & Muon)
+├── scripts/
+│   ├── bench_inference.py        # Silicon KV-cache & single-token decode benchmark
+│   └── plot_results.py           # Reproduces all 6 light-mode PNG+SVG figures from raw logs
+├── results/                      # Raw leaderboard CSVs, inference sweep CSV, and per-run JSONL logs
+├── docs/figures/                 # 6 publication figures (300 DPI PNG + vector SVG)
+├── REPORT.md                     # Full technical report
+└── README.md
+
+```
+
+---
+
+## Quick Reproduction
+
+```bash
+# 1. Train the 2026 frontier champion (QK-Norm + Muon) on a GPU (~19 min on T4 for 50M tokens)
+python harness/train.py \
+  --model v6a_2025_qknorm \
+  --run-name v6b_2026_muon_fp16 \
+  --dtype fp16 \
+  --optimizer muon \
+  --muon-lr 0.02 \
+  --data-dir data/frozen_fineweb_edu_100m \
+  --budget-tokens 50000000 \
+  --micro-batch-size 16 \
+  --grad-accum-steps 4
+
+# 2. Run the real silicon KV-cache & decode sweep (MHA vs GQA vs MLA, ~5 min on T4)
+python scripts/bench_inference.py --out-csv results/inference_kv_bench.csv
+
+# 3. Regenerate all 6 figures from raw CSV/JSONL logs
+uv run --no-project --with matplotlib --with pandas --with numpy python scripts/plot_results.py
+
+```
+
