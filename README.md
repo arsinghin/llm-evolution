@@ -100,6 +100,18 @@ uv run --extra cpu --with huggingface_hub --with safetensors --with tokenizers p
 
 ---
 
+## Mechanistic Diagnostics (`v2` vs. `v6c` vs. `t2_v6b`)
+
+Running `scripts/diagnose.py` on the hosted SafeTensors checkpoints shows *why* QK-Norm + Muon dominate: unnormalized 2019 GPT-2 (`v2`) spikes to **`Peak |Q·Kᵀ / √d| = 100.13`** with diffuse average attention (`Mean H = 0.7535`), whereas QK-Norm bounds `v6c` to **`10.94` (9.2× lower)** and `t2_v6b` to **`16.20` (6.2× lower)** with sharper attention (`Mean H = 0.5736`).
+
+![Mechanistic Diagnostics](docs/figures/07_mechanistic_diagnostics.png)
+
+```bash
+uv run --extra cpu --extra viz --with huggingface_hub --with safetensors --with tokenizers   python scripts/diagnose.py
+```
+
+---
+
 ## Repository Structure
 
 ```text

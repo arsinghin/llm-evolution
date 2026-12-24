@@ -171,3 +171,29 @@ Across all 6,103 steps (200M tokens) of `t2_v5c_2025_deepseek_v3_fp16`, DeepSeek
 1. **Scale regime (`13M–30.75M`):** At `d_model=256`, MLA's `d_nope=16` head dimension is far tighter than DeepSeek-V3's `d_nope=128`, explaining MLA's small-scale `+0.76%` gap vs GQA.
 2. **Single-epoch Tier-2 corpus:** Repeating a 100M-token shard for 2 epochs is standard in small-GPU studies, but a fresh 200M-token FineWeb-Edu slice would cleanly separate epoch-2 memorization from true scaling.
 3. **Tier-2 `v6c` follow-up:** In Tier-1 (50M tokens), `v6c_2026_frontier_moe_fp16` (MLA + Sparse MoE + QK-Norm + router-safe Muon) set a new overall 50M-token record at **`1.4355 val_bpb`** (`−9.41%` / `15.25σ` vs `v5c`, `−1.37%` vs dense `v6b`, with `norm_H = 1.0000` from step 250 onward). Extending `v6c` to 200M tokens on a fresh multi-shard corpus is the natural next scaling test.
+
+---
+
+## Mechanistic Diagnostics: Why QK-Norm + Muon Win
+
+To look *inside* the trained SafeTensors checkpoints beyond aggregate `val_bpb`, `scripts/diagnose.py` runs four 512-token educational evaluation windows on CPU and records (A) cross-entropy loss by token position (`0..511`) and (B) per-layer peak attention logit magnitude `max |Q·Kᵀ / √d|` and normalized attention entropy across all 14 layers (`results/mechanistic_diagnostics.json`).
+
+![Mechanistic Diagnostics](docs/figures/07_mechanistic_diagnostics.png)
+
+| Model | Early Loss (`8–63`) | Late Loss (`256–511`) | Context Gain | Peak `|Q·Kᵀ / √d|` | Mean Norm. Entropy (`H`) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **`v2` · 2019 GPT-2 (50M, No QK-Norm)** | 5.5439 | 5.3222 | +0.2217 | **100.13** | 0.7535 |
+| **`v6c` · 2026 MLA+MoE+QK+Muon (50M)** | 4.7324 | 4.5411 | +0.1913 | **10.94** *(9.2× lower)* | 0.6770 |
+| **`t2_v6b` · 2026 Dense QK+Muon (200M)** | **4.3598** | **4.1879** | +0.1718 | **16.20** *(6.2× lower)* | **0.5736** |
+
+* **9.2× Attention Logit Stabilization:** Unnormalized 2019 GPT-2 (`v2`) develops severe attention logit spikes (`Peak |logit| = 100.13`) while maintaining diffuse average attention (`Mean H = 0.7535`). Per-head QK-Norm bounds peak logits to `10.94` (`v6c`) and `16.20` (`t2_v6b`) while allowing sharper, more selective attention (`Mean H = 0.5736`).
+* **Consistent Positional Advantage:** At every 16-token bucket across the 512-token context window, `v6c` beats `v2` by `−0.78 nats` at the same 50M-token budget, and `t2_v6b` extends that gap to `−1.13 nats`.
+
+Reproduce on CPU in ~60 seconds from the hosted Hugging Face SafeTensors checkpoints:
+
+```bash
+uv run --extra cpu --extra viz --with huggingface_hub --with safetensors --with tokenizers   python scripts/diagnose.py
+```
+
+---
+
