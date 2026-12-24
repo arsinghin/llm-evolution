@@ -9,6 +9,15 @@ Every model shares the exact same frozen FineWeb-Edu 100M-token shard, 8,192-tok
 > **Full technical paper with all tables, z-scores, and hardware diagnostics:** [`REPORT.md`](REPORT.md)
 > **Transition-by-transition architecture & math guide:** [`docs/EVOLUTION_GUIDE.md`](docs/EVOLUTION_GUIDE.md) · **Live CLI inspector:** `uv run --extra cpu python scripts/model_summary.py`
 > **End-to-end reproduction & sampling:** [`REPRODUCE.md`](REPRODUCE.md) · **Kaggle T4 Notebook:** [`notebooks/kaggle_t4_runner.ipynb`](notebooks/kaggle_t4_runner.ipynb)
+> **Open `v7` Research Backlog:** [`docs/OPEN_QUESTIONS.md`](docs/OPEN_QUESTIONS.md) · **Build & Submit `v7`:** [`CONTRIBUTING.md`](CONTRIBUTING.md)
+
+---
+
+## Three Surprises From 1.65B Tokens
+
+1. **896 parameters beat 17.5 million parameters:** Adding per-head `Q/K RMSNorm` (`v6a`, `+896` params) beat 30.75M DeepSeek Sparse MoE (`v5a`) at 50M tokens (`1.5269` vs. `1.5598 val_bpb`).
+2. **Turning on `bfloat16` FlashAttention made T4 training slower and higher-VRAM:** PyTorch's `bf16` autocast on Turing (SM75) silently falls back to `fp32` Math SDPA (`6,506 MB`, `13.3k tok/s`). Switching to native `fp16` + `GradScaler` unlocked a **4.59× speedup** (`60.9k tok/s`) and **−62.9% VRAM** (`2,417 MB`).
+3. **Sparse MoE lost at 50M tokens, then flipped and won at 100M+ tokens:** DeepSeek-V3 Mini (`v5c`, 30.75M total / 13.20M active) trailed dense `v4a` at 50M tokens (`+0.0062 bpb`), crossed over right at ~98M tokens, and beat `v4a` by **−1.41%** at 200M tokens—then compounded super-additively with QK-Norm + router-safe Muon (`v6c`, **`1.4355 val_bpb`**).
 
 ---
 
