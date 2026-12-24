@@ -1,55 +1,11 @@
-"""Strip optimizer states, export compact fp16 weights, and upload to Hugging Face Hub.
-
-Example (run locally or at the end of a Kaggle T4 session):
-  export HF_TOKEN="hf_..."
-  python scripts/export_hf.py \
-    --repo-id arsinghin/llm-evolution-checkpoints \
-    --ckpt /kaggle/working/llm-evolution-runs/v6c_2026_frontier_moe_fp16/latest.pt \
-    --name v6c_2026_frontier_moe_fp16 \
-    --model v6c_2026_deepseek_qknorm \
-    --tokenizer /tmp/data/frozen_fineweb_edu_100m/tokenizer.json
-"""
+"""Strip optimizer states, export compact fp16 SafeTensors weights, and upload to Hugging Face Hub."""
 
 import argparse
 import json
 from pathlib import Path
 
 import torch
-
-
-MODEL_CARD = """---
-license: mit
-tags:
-  - pytorch
-  - llm
-  - transformer
-  - deepseek-mla
-  - mixture-of-experts
-  - muon
-  - fineweb-edu
----
-
-# llm-evolution Checkpoints (2017 -> 2026)
-
-Compact `fp16` inference weights and shared 8,192-vocab BPE tokenizer from the [`arsinghin/llm-evolution`](https://github.com/arsinghin/llm-evolution) controlled ablation study (21 training runs, 1.65B tokens on a single NVIDIA Tesla T4).
-
-## Quick Usage
-
-```bash
-git clone https://github.com/arsinghin/llm-evolution.git
-cd llm-evolution
-
-# Sample directly from Hugging Face Hub (auto-downloads weights + tokenizer.json)
-uv run --extra cpu --with huggingface_hub --with tokenizers python scripts/sample.py \
-  --model v6a_2025_qknorm \
-  --hf-repo arsinghin/llm-evolution-checkpoints \
-  --hf-file t2_v6b_2026_muon_fp16.pt \
-  --prompt "In modern neural networks, attention mechanisms" \
-  --max-new-tokens 128 --temperature 0.8 --top-k 40
-```
-
-See the full technical report in [`REPORT.md`](https://github.com/arsinghin/llm-evolution/blob/main/REPORT.md).
-"""
+from safetensors.torch import save_file
 
 
 def extract_fp16_weights(ckpt_path: Path) -> dict[str, torch.Tensor]:
@@ -64,19 +20,20 @@ def extract_fp16_weights(ckpt_path: Path) -> dict[str, torch.Tensor]:
     else:
         state = payload
 
+    # Clone tensors so tied weights (tok_emb.weight / lm_head.weight) have independent storage for safetensors
     out: dict[str, torch.Tensor] = {}
     for k, v in state.items():
         clean_k = k.removeprefix("_orig_mod.")
-        if torch.is_floating_point(v):
-            out[clean_k] = v.detach().to(dtype=torch.float16).cpu()
-        else:
-            out[clean_k] = v.detach().cpu()
+        t = v.detach().cpu().contiguous()
+        if torch.is_floating_point(t):
+            t = t.to(dtype=torch.float16)
+        out[clean_k] = t.clone()
     return out
 
 
 def main():
     p = argparse.ArgumentParser(
-        description="Export compact fp16 checkpoint and upload to Hugging Face Hub."
+        description="Export compact fp16 SafeTensors checkpoint and upload to Hugging Face Hub."
     )
     p.add_argument("--repo-id", type=str, default="arsinghin/llm-evolution-checkpoints")
     p.add_argument("--ckpt", type=Path, required=True, help="Input training checkpoint (.pt)")
@@ -84,16 +41,25 @@ def main():
     p.add_argument("--model", type=str, required=True, help="Model module name")
     p.add_argument("--tokenizer", type=Path, default=None, help="Optional path to shared tokenizer.json")
     p.add_argument("--out-dir", type=Path, default=Path("hf_export"))
-    p.add_argument("--no-upload", action="store_true", help="Only write stripped fp16 weights locally")
+    p.add_argument("--no-upload", action="store_true", help="Only write stripped fp16 SafeTensors locally")
     args = p.parse_args()
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
     weights = extract_fp16_weights(args.ckpt)
 
-    out_pt = args.out_dir / f"{args.name}.pt"
-    torch.save({"model": weights, "arch": args.model, "dtype": "float16"}, out_pt)
-    size_mb = out_pt.stat().st_size / (1024 ** 2)
-    print(f"Exported {out_pt} ({size_mb:.1f} MB, {len(weights)} tensors)")
+    out_st = args.out_dir / f"{args.name}.safetensors"
+    save_file(
+        weights,
+        str(out_st),
+        metadata={
+            "format": "pt",
+            "arch": args.model,
+            "dtype": "float16",
+            "source_repo": "https://github.com/arsinghin/llm-evolution",
+        },
+    )
+    size_mb = out_st.stat().st_size / (1024 ** 2)
+    print(f"Exported {out_st} ({size_mb:.1f} MB, {len(weights)} tensors)")
 
     meta_path = args.out_dir / f"{args.name}.json"
     meta_path.write_text(
@@ -101,6 +67,7 @@ def main():
             {
                 "name": args.name,
                 "model": args.model,
+                "format": "safetensors",
                 "dtype": "float16",
                 "size_mb": round(size_mb, 2),
             },
@@ -110,9 +77,6 @@ def main():
         encoding="utf-8",
     )
 
-    readme_path = args.out_dir / "README.md"
-    readme_path.write_text(MODEL_CARD, encoding="utf-8")
-
     if args.no_upload:
         return
 
@@ -121,9 +85,8 @@ def main():
     api = HfApi()
     api.create_repo(repo_id=args.repo_id, repo_type="model", exist_ok=True)
     for local_file, path_in_repo in [
-        (out_pt, out_pt.name),
+        (out_st, out_st.name),
         (meta_path, meta_path.name),
-        (readme_path, "README.md"),
     ]:
         api.upload_file(
             path_or_fileobj=str(local_file),

@@ -67,17 +67,17 @@ Compact `fp16` inference weights and the shared 8,192-vocab BPE tokenizer are ho
 
 | Checkpoint File | Architecture | Budget | Best `val_bpb` | Size |
 | :--- | :--- | :---: | :---: | :---: |
-| `v2_2019_gpt2_fp16.pt` | `v2_2019_gpt2` (2019 GPT-2 baseline) | 50M | 1.7648 | 26.7 MB |
-| `v6c_2026_frontier_moe_fp16.pt` | `v6c_2026_deepseek_qknorm` (MLA + MoE + QK-Norm + Muon) | 50M | 1.4355 | 61.8 MB |
-| `t2_v6b_2026_muon_fp16.pt` | `v6a_2025_qknorm` (Dense QK-Norm + Muon) | 200M | **1.2978** | 26.5 MB |
+| `v2_2019_gpt2_fp16.safetensors` | `v2_2019_gpt2` (2019 GPT-2 baseline) | 50M | 1.7648 | 26.7 MB |
+| `v6c_2026_frontier_moe_fp16.safetensors` | `v6c_2026_deepseek_qknorm` (MLA + MoE + QK-Norm + Muon) | 50M | 1.4355 | 61.8 MB |
+| `t2_v6b_2026_muon_fp16.safetensors` | `v6a_2025_qknorm` (Dense QK-Norm + Muon) | 200M | **1.2978** | 26.5 MB |
 
 Sample directly from Hugging Face Hub on CPU (auto-downloads weights and `tokenizer.json`):
 
 ```bash
-uv run --extra cpu --with huggingface_hub --with tokenizers python scripts/sample.py \
+uv run --extra cpu --with huggingface_hub --with safetensors --with tokenizers python scripts/sample.py \
   --model v6a_2025_qknorm \
   --hf-repo arsinghin/llm-evolution-checkpoints \
-  --hf-file t2_v6b_2026_muon_fp16.pt \
+  --hf-file t2_v6b_2026_muon_fp16.safetensors \
   --prompt "In modern neural networks, attention mechanisms" \
   --max-new-tokens 80 --temperature 0.8 --top-k 40 --seed 42
 

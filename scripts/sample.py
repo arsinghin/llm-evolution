@@ -1,12 +1,16 @@
-"""Generate text from any trained llm-evolution decoder checkpoint (v2-v6a).
+"""Generate text from any trained llm-evolution decoder checkpoint (v2-v6c).
+
+Supports both SafeTensors (.safetensors, recommended) and legacy PyTorch (.pt) checkpoints,
+loaded either locally (--ckpt) or directly from Hugging Face Hub (--hf-repo / --hf-file).
 
 Example:
-  python scripts/sample.py \
+  uv run --extra cpu --with huggingface_hub --with safetensors --with tokenizers \
+    python scripts/sample.py \
     --model v6a_2025_qknorm \
-    --ckpt checkpoints/t2_v6b_2026_muon_fp16/latest.pt \
-    --tokenizer data/frozen_fineweb_edu_100m/tokenizer.json \
-    --prompt "The Transformer architecture replaced recurrence with" \
-    --max-new-tokens 128 --temperature 0.8 --top-k 40
+    --hf-repo arsinghin/llm-evolution-checkpoints \
+    --hf-file t2_v6b_2026_muon_fp16.safetensors \
+    --prompt "In modern neural networks, attention mechanisms" \
+    --max-new-tokens 80 --temperature 0.8 --top-k 40 --seed 42
 """
 
 import argparse
@@ -66,17 +70,22 @@ def generate_tokens(
 
 
 def load_checkpoint(model: torch.nn.Module, ckpt_path: Path, device: torch.device) -> None:
-    payload = torch.load(ckpt_path, map_location=device, weights_only=False)
-    if isinstance(payload, dict):
-        state = (
-            payload.get("model")
-            or payload.get("model_state_dict")
-            or payload.get("state_dict")
-            or payload
-        )
+    if ckpt_path.suffix == ".safetensors":
+        from safetensors.torch import load_file
+
+        state = load_file(str(ckpt_path), device=str(device))
     else:
-        state = payload
-    # Strip torch.compile `_orig_mod.` prefix if present
+        payload = torch.load(ckpt_path, map_location=device, weights_only=False)
+        if isinstance(payload, dict):
+            state = (
+                payload.get("model")
+                or payload.get("model_state_dict")
+                or payload.get("state_dict")
+                or payload
+            )
+        else:
+            state = payload
+
     cleaned = {k.removeprefix("_orig_mod."): v for k, v in state.items()}
     model.load_state_dict(cleaned, strict=True)
     if device.type == "cpu":
@@ -85,10 +94,30 @@ def load_checkpoint(model: torch.nn.Module, ckpt_path: Path, device: torch.devic
 
 def main():
     p = argparse.ArgumentParser(description="Sample text from an llm-evolution decoder checkpoint.")
-    p.add_argument("--model", type=str, required=True, help="Model module name (e.g. v6a_2025_qknorm, v5c_2025_deepseek_v3)")
-    p.add_argument("--ckpt", type=Path, default=None, help="Path to .pt checkpoint (omit with --random-init for dry run)")
-    p.add_argument("--hf-repo", type=str, default=None, help="Hugging Face Hub repo ID (e.g. arsinghin/llm-evolution-checkpoints)")
-    p.add_argument("--hf-file", type=str, default=None, help="Checkpoint filename inside --hf-repo (e.g. v6c_2026_frontier_moe_fp16.pt)")
+    p.add_argument(
+        "--model",
+        type=str,
+        required=True,
+        help="Model module name (e.g. v6a_2025_qknorm, v6c_2026_deepseek_qknorm)",
+    )
+    p.add_argument(
+        "--ckpt",
+        type=Path,
+        default=None,
+        help="Path to .safetensors or .pt checkpoint (omit with --random-init for dry run)",
+    )
+    p.add_argument(
+        "--hf-repo",
+        type=str,
+        default=None,
+        help="Hugging Face Hub repo ID (e.g. arsinghin/llm-evolution-checkpoints)",
+    )
+    p.add_argument(
+        "--hf-file",
+        type=str,
+        default=None,
+        help="Checkpoint filename inside --hf-repo (e.g. t2_v6b_2026_muon_fp16.safetensors)",
+    )
     p.add_argument("--random-init", action="store_true", help="Skip checkpoint loading and sample from random weights")
     p.add_argument("--tokenizer", type=Path, default=Path("data/frozen_fineweb_edu_100m/tokenizer.json"))
     p.add_argument("--prompt", type=str, default="In modern neural networks,")
@@ -102,10 +131,11 @@ def main():
     args = p.parse_args()
 
     if args.model == "v1_2017_vaswani":
-        raise SystemExit("v1_2017_vaswani is an Encoder-Decoder Prefix-LM; use decoder-only models (v2-v6a) with sample.py.")
+        raise SystemExit("v1_2017_vaswani is an Encoder-Decoder Prefix-LM; use decoder-only models (v2-v6c) with sample.py.")
+
     if args.hf_repo is not None:
         if not args.hf_file:
-            raise SystemExit("Provide --hf-file <filename.pt> when using --hf-repo.")
+            raise SystemExit("Provide --hf-file <filename.safetensors> when using --hf-repo.")
         from huggingface_hub import hf_hub_download
 
         args.ckpt = Path(hf_hub_download(repo_id=args.hf_repo, filename=args.hf_file))
@@ -113,7 +143,7 @@ def main():
             args.tokenizer = Path(hf_hub_download(repo_id=args.hf_repo, filename="tokenizer.json"))
 
     if args.ckpt is None and not args.random_init:
-        raise SystemExit("Provide --ckpt <path/to/checkpoint.pt>, --hf-repo/--hf-file, or --random-init.")
+        raise SystemExit("Provide --ckpt <path/to/checkpoint>, --hf-repo/--hf-file, or --random-init.")
 
     torch.manual_seed(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
