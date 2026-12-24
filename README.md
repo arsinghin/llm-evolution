@@ -1,6 +1,6 @@
 # llm-evolution
 
-[![CI](https://github.com/arsinghin/llm-evolution/actions/workflows/ci.yml/badge.svg)](https://github.com/arsinghin/llm-evolution/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-1C1C1C.svg)](LICENSE) [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-2C4B6E.svg)](pyproject.toml)
+[![CI](https://github.com/arsinghin/llm-evolution/actions/workflows/ci.yml/badge.svg)](https://github.com/arsinghin/llm-evolution/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-1C1C1C.svg)](LICENSE) [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-2C4B6E.svg)](pyproject.toml) [![HF Checkpoints](https://img.shields.io/badge/HF%20Checkpoints-arsinghin%2Fllm--evolution-B8862D.svg)](https://huggingface.co/arsinghin/llm-evolution-checkpoints)
 
 **Nine years of LLM architecture, systems, and optimizer evolution (2017 → 2026) — implemented from scratch and rigorously ablated on a single Tesla T4 GPU.**
 
@@ -58,6 +58,36 @@ Every model shares the exact same frozen FineWeb-Edu 100M-token shard, 8,192-tok
 | **Turing `bf16` SDPA fallback vs native `fp16`** | **4.59×** faster (`60.9k tok/s`), **−62.9%** VRAM (`2,417 MB`) at `+0.0007 bpb` parity | [`05_systems_fp16_vs_bf16.png`](docs/figures/05_systems_fp16_vs_bf16.png) |
 | **Real silicon KV-cache decode sweep** | Exact **4.00×** (GQA) & **6.40×** (MLA) GPU KV compression; MHA OOMs at `(256, 8192)`; documents eager cuBLAS broadcast copy tax | [`04_kv_cache_silicon_bench.png`](docs/figures/04_kv_cache_silicon_bench.png) |
 | **Auxiliary-loss-free MoE routing** | `norm_H = 1.0000` across all 6,103 steps (200M tokens); steady-state expert load `12.41%–12.70%` (ideal `12.50%`) | [`06_moe_router_telemetry.png`](docs/figures/06_moe_router_telemetry.png) |
+
+---
+
+## Pretrained Checkpoints (Hugging Face Hub)
+
+Compact `fp16` inference weights and the shared 8,192-vocab BPE tokenizer are hosted at [`arsinghin/llm-evolution-checkpoints`](https://huggingface.co/arsinghin/llm-evolution-checkpoints).
+
+| Checkpoint File | Architecture | Budget | Best `val_bpb` | Size |
+| :--- | :--- | :---: | :---: | :---: |
+| `v2_2019_gpt2_fp16.pt` | `v2_2019_gpt2` (2019 GPT-2 baseline) | 50M | 1.7648 | 26.7 MB |
+| `v6c_2026_frontier_moe_fp16.pt` | `v6c_2026_deepseek_qknorm` (MLA + MoE + QK-Norm + Muon) | 50M | 1.4355 | 61.8 MB |
+| `t2_v6b_2026_muon_fp16.pt` | `v6a_2025_qknorm` (Dense QK-Norm + Muon) | 200M | **1.2978** | 26.5 MB |
+
+Sample directly from Hugging Face Hub on CPU (auto-downloads weights and `tokenizer.json`):
+
+```bash
+uv run --extra cpu --with huggingface_hub --with tokenizers python scripts/sample.py \
+  --model v6a_2025_qknorm \
+  --hf-repo arsinghin/llm-evolution-checkpoints \
+  --hf-file t2_v6b_2026_muon_fp16.pt \
+  --prompt "In modern neural networks, attention mechanisms" \
+  --max-new-tokens 80 --temperature 0.8 --top-k 40 --seed 42
+
+```
+
+**Unedited Side-by-Side Completions** *(Prompt: `"In modern neural networks, attention mechanisms"`, `temp=0.8, top_k=40, seed=42`)*:
+
+* **2019 GPT-2 (`v2`, 50M, `1.7648 bpb`):** *"In modern neural networks, attention mechanisms and environmental processes. The data has been used for the current data and, in which these technologies are designed to be a small percentage of data... The data of the data has a new and a lot of information."*
+* **2026 Frontier MoE (`v6c`, 50M, `1.4355 bpb`):** *"In modern neural networks, attention mechanisms may be used as well. However, research has shown that a number of factors include: - A range of factors... - Critical factors of the developmental conditions of the disease."*
+* **2026 Dense Muon (`t2_v6b`, 200M, `1.2978 bpb`):** *"In modern neural networks, attention mechanisms are often referred to as a neural network. The study also examined how the neural networks influence cognitive function (i.e., brain ability), and the neural network in the brain that control cognitive function..."*
 
 ---
 
