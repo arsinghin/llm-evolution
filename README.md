@@ -1,6 +1,6 @@
 # llm-evolution
 
-[![CI](https://github.com/arsinghin/llm-evolution/actions/workflows/ci.yml/badge.svg)](https://github.com/arsinghin/llm-evolution/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-1C1C1C.svg)](LICENSE) [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-2C4B6E.svg)](pyproject.toml) [![HF Checkpoints](https://img.shields.io/badge/HF%20Checkpoints-arsinghin%2Fllm--evolution-B8862D.svg)](https://huggingface.co/arsinghin/llm-evolution-checkpoints)
+[![CI](https://github.com/arsinghin/llm-evolution/actions/workflows/ci.yml/badge.svg)](https://github.com/arsinghin/llm-evolution/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-1C1C1C.svg)](LICENSE) [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-2C4B6E.svg)](pyproject.toml) [![HF Checkpoints](https://img.shields.io/badge/HF%20Checkpoints-arsinghin%2Fllm--evolution-B8862D.svg)](https://huggingface.co/arsinghin/llm-evolution-checkpoints) [![Live Arena](https://img.shields.io/badge/Live%20Arena-HF%20Space-1E3A5F.svg)](https://huggingface.co/spaces/arsinghin/llm-evolution-arena)
 
 **Nine years of LLM architecture, systems, and optimizer evolution (2017 → 2026) — implemented from scratch and rigorously ablated on a single Tesla T4 GPU.**
 
