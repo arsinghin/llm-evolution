@@ -298,7 +298,7 @@ def make_figure(results: dict, out_png: Path, out_svg: Path) -> None:
 
     ax1.axvline(256, color="#9CA3AF", linestyle=":", linewidth=1.2)
     ymin, ymax = ax1.get_ylim()
-    ax1.text(262, ymax - 0.04 * (ymax - ymin), "Eval window (256..511)", fontsize=8.5, color="#6B7280", va="top")
+    ax1.text(262, ymin + 0.04 * (ymax - ymin), "Eval window (256..511)", fontsize=8.5, color="#6B7280", va="bottom")
     ax1.set_title("A. Cross-Entropy Loss by Token Position", fontsize=12, fontweight="bold", color="#111827", pad=10)
     ax1.set_xlabel("Token Position in 512-Token Context (16-token bins)", fontsize=10, color="#374151")
     ax1.set_ylabel("Cross-Entropy Loss (nats, lower is better)", fontsize=10, color="#374151")

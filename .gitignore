@@ -12,6 +12,10 @@ data/frozen_*/
 *.ckpt
 *.safetensors
 
+# Local assets
+*_visuals/
+*draws.py
+
 # Editors & OS
 .DS_Store
 .vscode/
